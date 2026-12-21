@@ -130,13 +130,28 @@ else
 fi
 
 if [ "$CLIENT_VALID" -eq 1 ]; then
-    RETRY_PCT=$(percentage "$D_RETRIES" "$D_PACKETS")
-    FAILED_PCT=$(percentage "$D_FAILED" "$D_PACKETS")
+    # Successful + ultimately failed packets
+    OUTCOME_DELTA=$((D_PACKETS + D_FAILED))
+
+    # Retransmission attempts per 100 packet outcomes
+    RETRIES_PER_100=$(percentage "$D_RETRIES" "$OUTCOME_DELTA")
+
+    # Share of packet outcomes that ultimately failed
+    FAILURE_PCT=$(percentage "$D_FAILED" "$OUTCOME_DELTA")
+
+    # Keep old field names for compatibility with existing HA sensors
+    RETRY_PCT=$RETRIES_PER_100
+    FAILED_PCT=$FAILURE_PCT
+
     DROP_DELTA=$D_DROPS
     RETRY_DELTA=$D_RETRIES
     FAILED_DELTA=$D_FAILED
     PACKET_DELTA=$D_PACKETS
 else
+    OUTCOME_DELTA=null
+    RETRIES_PER_100=null
+    FAILURE_PCT=null
+
     RETRY_PCT=null
     FAILED_PCT=null
     DROP_DELTA=null
@@ -185,11 +200,18 @@ printf '{
     "snr_db": %s,
     "rx_rate_mbps": %s,
     "tx_rate_mbps": %s,
+    "tx_packets": %s,
+    "tx_retries": %s,
+    "tx_failed": %s,
+    "tx_packets_delta": %s,
+    "tx_retries_delta": %s,
+    "tx_failed_delta": %s,
+    "tx_outcome_packets_delta": %s,
+    "tx_retries_per_100_packets": %s,
+    "tx_failure_pct": %s,
     "tx_retry_pct": %s,
     "tx_failed_pct": %s,
-    "tx_retry_delta": %s,
-    "tx_failed_delta": %s,
-    "tx_packets_delta": %s,
+    "rx_drops": %s,
     "rx_drops_delta": %s
   }
 }\n' \
@@ -199,5 +221,8 @@ printf '{
     "${SIGNAL:-unknown}" "${SIGNAL_AVG:-unknown}" \
     "${NOISE:-unknown}" "$SNR" \
     "$RX_MBPS" "$TX_MBPS" \
+    "$PACKETS" "$RETRIES" "$FAILED" \
+    "$PACKET_DELTA" "$RETRY_DELTA" "$FAILED_DELTA" \
+    "$OUTCOME_DELTA" "$RETRIES_PER_100" "$FAILURE_PCT" \
     "$RETRY_PCT" "$FAILED_PCT" \
-    "$RETRY_DELTA" "$FAILED_DELTA" "$PACKET_DELTA" "$DROP_DELTA"
+    "$DROPS" "$DROP_DELTA"
